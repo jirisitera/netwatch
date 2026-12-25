@@ -1,0 +1,56 @@
+services:
+  smokeping:
+    container_name: smokeping
+    image: quay.io/superq/smokeping-prober
+    restart: on-failure:3
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    command:
+      - --config.file=/etc/smokeping.yml
+      - --privileged
+    environment:
+      GOMAXPROCS: "1"
+    volumes:
+      - ./monitoring/smokeping.yml:/etc/smokeping.yml:ro,Z
+    networks:
+      - smokeping
+
+  prometheus:
+    container_name: prometheus
+    image: prom/prometheus
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    restart: on-failure:3
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - ./storage/prometheus:/prometheus:Z
+    networks:
+      - smokeping
+
+  grafana:
+    container_name: grafana
+    image: grafana/grafana
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    restart: on-failure:3
+    environment:
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/smokeping.json
+      TZ: Europe/Prague
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - ./storage/grafana:/var/lib/grafana:Z
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro,Z
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro,Z
+    networks:
+      - smokeping
+
+networks:
+    smokeping:
+        name: smokeping
