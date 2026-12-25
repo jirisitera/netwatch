@@ -1,6 +1,6 @@
 apiVersion: 1
 providers:
-  - name: SmokePing
+  - name: Netwatch
     folder: Network monitoring
     type: file
     options:

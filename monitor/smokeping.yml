@@ -1,0 +1,12 @@
+# Ping targets. Edit this list and restart smokeping to apply.
+# Use IP addresses: the prober exits if any hostname can't be resolved at
+# startup, which would stop monitoring exactly when the connection is bad.
+targets:
+  - hosts:
+      - 1.1.1.1 # Cloudflare
+      - 8.8.8.8 # Google
+      - 9.9.9.9 # Quad9
+      - 208.67.222.222 # OpenDNS
+    interval: 1s
+    network: ip4
+    protocol: icmp

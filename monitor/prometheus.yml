@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+scrape_configs:
+  # 5s so that short dropouts stay visible. Keep timeInterval in the Grafana
+  # datasource in sync with this.
+  - job_name: smokeping
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["smokeping:9374"]
+  - job_name: netprobe
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["netprobe:9877"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

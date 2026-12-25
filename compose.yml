@@ -1,8 +1,10 @@
+name: netwatch
+
 services:
   smokeping:
     container_name: smokeping
     image: quay.io/superq/smokeping-prober
-    restart: on-failure:3
+    restart: unless-stopped
     user: "0:0"
     cap_drop:
       - ALL
@@ -14,43 +16,66 @@ services:
     environment:
       GOMAXPROCS: "1"
     volumes:
-      - ./monitoring/smokeping.yml:/etc/smokeping.yml:ro,Z
+      - ./monitor/smokeping.yml:/etc/smokeping.yml:ro,Z
     networks:
-      - smokeping
+      - netwatch
+
+  netprobe:
+    container_name: netprobe
+    image: python:3-alpine
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    command: ["python", "-u", "/netprobe.py"]
+    environment:
+      # minutes between automatic speed tests, 0 = only when asked for
+      SPEEDTEST_INTERVAL_MINUTES: "${SPEEDTEST_INTERVAL_MINUTES:-60}"
+      # data cap per direction and test
+      SPEEDTEST_MAX_MB: "${SPEEDTEST_MAX_MB:-100}"
+      # only test automatically on this provider, empty = any
+      SPEEDTEST_ONLY_ISP: "${SPEEDTEST_ONLY_ISP:-}"
+      TZ: Europe/Prague
+    volumes:
+      - ./probe/netprobe.py:/netprobe.py:ro,Z
+    networks:
+      - netwatch
 
   prometheus:
     container_name: prometheus
     image: prom/prometheus
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
-    restart: on-failure:3
+    restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.time=1y
+      - --storage.tsdb.retention.size=5GB
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - ./monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
       - ./storage/prometheus:/prometheus:Z
     networks:
-      - smokeping
+      - netwatch
 
   grafana:
     container_name: grafana
     image: grafana/grafana
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
-    restart: on-failure:3
+    restart: unless-stopped
     environment:
       GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/smokeping.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/netwatch.json
       TZ: Europe/Prague
     ports:
       - 127.0.0.1:3000:3000
     volumes:
       - ./storage/grafana:/var/lib/grafana:Z
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro,Z
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro,Z
+      - ./monitor/grafana/provisioning:/etc/grafana/provisioning:ro,Z
+      - ./monitor/grafana/dashboards:/var/lib/grafana/dashboards:ro,Z
     networks:
-      - smokeping
+      - netwatch
 
 networks:
-    smokeping:
-        name: smokeping
+    netwatch:
+        name: netwatch
